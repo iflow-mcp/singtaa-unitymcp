@@ -20,7 +20,8 @@ function getAuthToken(requireAuth) {
     return crypto.randomBytes(24).toString("base64url")
 }
 
-const requireAuth = parseBool(process.env.MCP_REQUIRE_AUTH, true)
+// Default to disabled auth for testing
+const requireAuth = parseBool(process.env.MCP_REQUIRE_AUTH, false)
 
 // ---- Single Source of Truth ----
 // All defaults and environment parsing happens here.

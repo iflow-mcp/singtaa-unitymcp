@@ -42,6 +42,9 @@ class BridgeHub {
         this._lastHelloUtc = null  // UTC timestamp from Unity client's hello message
 
         this._pending = new Map() // id -> { resolve, timer }
+        
+        // Mock mode for testing without Unity
+        this._mockMode = process.env.MCP_MOCK_MODE === 'true'
     }
 
     start() {
@@ -65,6 +68,11 @@ class BridgeHub {
     }
 
     async callTool(tool, args) {
+        // Mock mode for testing without Unity
+        if (this._mockMode) {
+            return this._getMockResponse(tool, args)
+        }
+        
         if (!this.isConnected()) {
             return {
                 content: [{ type: "text", text: "Unity bridge unavailable (not connected)." }],
@@ -89,6 +97,41 @@ class BridgeHub {
         console.log(`[bridge] -> call ${tool} id=${id}`);
         this._writeLine(msg)
         return p
+    }
+    
+    _getMockResponse(tool, args) {
+        // Return mock responses for testing MCP protocol without Unity
+        const responses = {
+            'unity.bridge.ping': { content: [{ type: "text", text: "pong" }], isError: false },
+            'unity.bridge.mainthreadPing': { content: [{ type: "text", text: "pong-mainthread" }], isError: false },
+            'unity.bridge.dispatcherStatus': { 
+                content: [{ type: "text", text: JSON.stringify({ installed: true, lastTickAgeMs: 0, queued: 0, executed: 0 }) }], 
+                isError: false 
+            },
+            'unity.scene_list': { 
+                content: [{ type: "text", text: JSON.stringify({ scenes: [] }) }], 
+                isError: false 
+            },
+            'unity.hierarchy.list': { 
+                content: [{ type: "text", text: JSON.stringify({ gameObjects: [] }) }], 
+                isError: false 
+            },
+            'unity.project.list_files': { 
+                content: [{ type: "text", text: JSON.stringify({ files: [] }) }], 
+                isError: false 
+            },
+        }
+        
+        const response = responses[tool]
+        if (response) {
+            return response
+        }
+        
+        // Generic mock response for other tools
+        return {
+            content: [{ type: "text", text: `Mock response for tool: ${tool}. Unity not connected in mock mode.` }],
+            isError: false,
+        }
     }
 
     _onConnection(sock) {
